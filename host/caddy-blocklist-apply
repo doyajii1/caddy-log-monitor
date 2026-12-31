@@ -1,0 +1,47 @@
+#!/bin/sh
+# Installed to /usr/local/sbin/caddy-blocklist-apply and run as root by
+# caddy-blocklist.service whenever blocked.caddy changes.
+#
+# 1. Validate the full Caddyfile (HOME=/etc/caddy, as Caddy itself runs).
+# 2. If valid, reload Caddy. If not, do nothing: the running config is untouched.
+# 3. Record the result in reload.status for the monitor app:
+#       status=ok|error
+#       sha256=<sha-256 of the blocklist file that was applied>
+#       message=<one line, redacted, max 200 chars>
+#
+# Caddy's output is never copied verbatim: any run of 20+ token-like characters
+# (the DuckDNS token, for example) is replaced before it reaches the status file.
+set -u
+
+DIR=/etc/caddy/blocklist
+BLOCKLIST="$DIR/blocked.caddy"
+STATUS="$DIR/reload.status"
+CADDYFILE=/etc/caddy/Caddyfile
+export HOME=/etc/caddy
+
+sha=$(sha256sum "$BLOCKLIST" 2>/dev/null | cut -d' ' -f1)
+out=$(mktemp)
+trap 'rm -f "$out" "$STATUS.tmp"' EXIT
+
+redact() {
+    sed -E 's/[A-Za-z0-9_-]{20,}/<redacted>/g' | tr '\n\r' '  ' | head -c 200
+}
+
+if /usr/bin/caddy validate --config "$CADDYFILE" >"$out" 2>&1; then
+    if systemctl reload caddy >"$out" 2>&1; then
+        status=ok
+        msg="validated and reloaded"
+    else
+        status=error
+        msg="reload failed: $(redact <"$out")"
+    fi
+else
+    status=error
+    msg="validation failed, Caddy not reloaded: $(redact <"$out")"
+fi
+
+printf 'status=%s\nsha256=%s\nmessage=%s\n' "$status" "$sha" "$msg" >"$STATUS.tmp" \
+    && chmod 0644 "$STATUS.tmp" \
+    && mv -f "$STATUS.tmp" "$STATUS"
+
+[ "$status" = ok ]

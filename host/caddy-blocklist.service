@@ -1,0 +1,12 @@
+[Unit]
+Description=Validate and reload Caddy after the blocklist changes
+After=caddy.service
+
+[Service]
+Type=oneshot
+Environment=HOME=/etc/caddy
+ExecStart=/usr/local/sbin/caddy-blocklist-apply
+# The script needs root for `systemctl reload`; limit everything else.
+ProtectHome=true
+PrivateTmp=true
+NoNewPrivileges=true

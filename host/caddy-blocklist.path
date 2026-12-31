@@ -1,0 +1,9 @@
+[Unit]
+Description=Watch the Caddy blocklist for changes
+
+[Path]
+PathChanged=/etc/caddy/blocklist/blocked.caddy
+Unit=caddy-blocklist.service
+
+[Install]
+WantedBy=multi-user.target

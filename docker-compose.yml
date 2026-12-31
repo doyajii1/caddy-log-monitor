@@ -1,0 +1,43 @@
+name: caddy-log-monitor
+
+services:
+  monitor:
+    image: caddy-log-monitor:latest
+    build:
+      context: .
+    container_name: caddy-log-monitor
+    restart: unless-stopped
+    # LAN only. Do not put a public Caddy site in front of this.
+    ports:
+      - "${LISTEN_ADDR:?set LISTEN_ADDR in .env}:8000:8000"
+    env_file: .env
+    environment:
+      POLL_SECONDS: ${POLL_SECONDS:-300}
+    volumes:
+      # Caddy logs: read-only. Only this directory, not /etc/caddy.
+      - /var/log/caddy:/var/log/caddy:ro
+      # The one file the app writes (blocked.caddy, its .prev, reload.status).
+      - /etc/caddy/blocklist:/etc/caddy/blocklist:rw
+      # SQLite database.
+      - ./data:/data
+    # Supplementary groups give read access to the logs and write access to the
+    # blocklist directory without running as root or changing file modes.
+    group_add:
+      - "${CADDYLOG_GID:?set CADDYLOG_GID in .env}"
+      - "${CADDYBLOCK_GID:?set CADDYBLOCK_GID in .env}"
+    # Hardening. Nothing here needs privileges, a Docker socket or host networking.
+    user: "10001:10001"
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    pids_limit: 128
+    mem_limit: 384m
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "3"
