@@ -14,6 +14,19 @@ host/      install/uninstall scripts, systemd units, Caddyfile patcher
 Dockerfile, docker-compose.yml, .env.example
 ```
 
+## Quick setup
+
+Full steps are in [Setup](#setup). Before you start, the Pi needs:
+
+- Caddy, see [CADDY-PI-SETUP.md](CADDY-PI-SETUP.md): Caddy as an HTTPS reverse proxy with a working Caddyfile.
+- Docker, see [INSTALL_DOCKER_ON_PI.md](INSTALL_DOCKER_ON_PI.md): Docker Engine and the Compose plugin.
+
+Then:
+
+1. **On your computer:** tar the project and copy it to the Pi.
+2. **On the Pi:** extract it, then run `sudo ./install.sh` in `host/` to choose the sites to monitor.
+3. **On the Pi:** create `.env` from `.env.example` and fill in `ADMIN_PASSWORD`, `LISTEN_ADDR`, the group IDs and `ALLOWLIST` (your home IP). Then run `docker compose up -d`.
+
 ## Firewall and this app
 
 Blocking happens in two layers:
@@ -21,9 +34,9 @@ Blocking happens in two layers:
 - **Broad blocking is done at the firewall.** An optional `nftables` setup on the Pi
   allows web traffic (ports 80 and 443) only from the countries you list and drops
   everything else before it reaches Caddy. See [COUNTRY_FIREWALL.md](COUNTRY_FIREWALL.md).
-- **This container handles finer-grained blocking.** It works on traffic that is already
-  inside the allowed countries: you see which IPs connect and block or unblock single
-  addresses or small ranges.
+- **This container monitors the log and also allows finer-grained blocking.** It works on
+  traffic that is already inside the allowed countries: you see which IPs connect and
+  block or unblock single addresses or small ranges.
 
 Traffic dropped by the firewall never reaches Caddy, so it does not appear in this app's log.
 The two parts are independent, and either can be used without the other.
@@ -94,7 +107,7 @@ also run there, so the Pi needs the whole project folder. Pack it on your comput
 the archive. Run this on your computer, in the folder that contains `caddy-log-monitor/`:
 
 ```sh
-COPYFILE_DISABLE=1 tar -czf caddy-log-monitor.tar.gz \
+COPYFILE_DISABLE=1 tar --no-xattrs -czf caddy-log-monitor.tar.gz \
   --exclude=node_modules --exclude=data --exclude=.env --exclude=.DS_Store \
   caddy-log-monitor
 scp caddy-log-monitor.tar.gz pi@{192._pi_addr}:~/
